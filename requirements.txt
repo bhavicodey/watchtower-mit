@@ -1,0 +1,4 @@
+# Watchtower runs on the Python standard library (Python 3.9+).
+# The official Claude SDK is recommended; without it Watchtower calls the
+# same Claude Messages API over plain HTTPS.
+anthropic>=0.40

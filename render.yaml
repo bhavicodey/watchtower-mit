@@ -1,0 +1,22 @@
+# Render blueprint: New > Blueprint, pick this repo. Free plan.
+services:
+  - type: web
+    name: watchtower
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py --no-browser
+    healthCheckPath: /
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: AI_PROVIDER
+        value: claude
+      - key: AI_MODEL
+        value: claude-haiku-5-5
+      - key: AI_EFFORT
+        value: low
+      - key: FIRMS_MAP_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

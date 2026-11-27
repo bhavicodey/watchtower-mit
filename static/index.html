@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watchtower — wildfire sighting and reasoning</title>
+<meta name="description" content="Watchtower reads NASA FIRMS satellite fire detections and explains them in plain language with fast AI reasoning.">
+<meta name="theme-color" content="#13221b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313221b'/%3E%3Cpath d='M16 4l7 7h-3l2 17h-3l-1-8h-4l-1 8h-3l2-17H9z' fill='%23d9b25f'/%3E%3Ccircle cx='16' cy='9' r='2' fill='%23ff6a1a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<a class="skip" href="#report">Skip to report</a>
+
+<header class="top">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l8 8h-3.4l2.2 18h-3.3l-1-8.5h-5l-1 8.5H9.2l2.2-18H8z" fill="currentColor"/><circle cx="16" cy="8.6" r="2.1" class="brand-flame"/></svg>
+    <span class="brand-name">Watchtower</span>
+  </div>
+
+  <div class="mode" role="radiogroup" aria-label="Data mode">
+    <button type="button" role="radio" class="mode-btn" data-mode="demo" aria-checked="true">Demo</button>
+    <button type="button" role="radio" class="mode-btn" data-mode="live" aria-checked="false">Live</button>
+  </div>
+
+  <div class="keys" id="keys" aria-live="polite"></div>
+
+  <button type="button" class="ghost about-btn" id="aboutBtn" aria-haspopup="dialog">How it works</button>
+</header>
+
+<main class="shell">
+  <!-- ============ Sighting panel (inputs) ============ -->
+  <aside class="panel sight" id="sightPanel" aria-label="Search settings">
+    <div class="panel-head">
+      <h2>Sighting</h2>
+      <button type="button" class="ghost only-mobile" id="sightToggle" aria-expanded="true" aria-controls="sightBody">Hide</button>
+    </div>
+
+    <div id="sightBody">
+      <div class="demo-note" id="demoNote">
+        <strong>Demo data.</strong> A synthetic, FIRMS-shaped sample near Paradise, California, with pre-written AI answers. Nothing here is a real observation.
+      </div>
+
+      <form id="liveForm" class="live-only" autocomplete="off" novalidate>
+        <label class="field">
+          <span>Place or coordinates</span>
+          <div class="search">
+            <input id="placeInput" type="search" placeholder="Paradise, California  or  39.76, -121.62" aria-describedby="placeHint" aria-autocomplete="list" aria-controls="placeList">
+            <button type="submit" class="icon-btn" aria-label="Find place"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+          </div>
+          <small id="placeHint">Or click the map to place the tower.</small>
+          <ul class="suggest" id="placeList" role="listbox" hidden></ul>
+        </label>
+        <button type="button" class="link-btn" id="locateBtn">Use my location</button>
+
+        <label class="field">
+          <span>Radius <output id="radiusOut">30 km</output></span>
+          <input id="radius" type="range" min="5" max="150" step="5" value="30">
+        </label>
+
+        <label class="field">
+          <span>Satellite</span>
+          <select id="source">
+            <option value="VIIRS_SNPP_NRT">VIIRS S-NPP (375 m)</option>
+            <option value="VIIRS_NOAA20_NRT">VIIRS NOAA-20 (375 m)</option>
+            <option value="VIIRS_NOAA21_NRT">VIIRS NOAA-21 (375 m)</option>
+            <option value="MODIS_NRT">MODIS (1 km)</option>
+          </select>
+        </label>
+
+        <div class="row2">
+          <label class="field">
+            <span>Start date</span>
+            <input id="date" type="date">
+          </label>
+          <label class="field">
+            <span>Days</span>
+            <select id="days">
+              <option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" id="dateHint"></p>
+      </form>
+
+      <div class="field">
+        <span>Image <em>optional</em></span>
+        <label class="drop" id="drop" tabindex="0">
+          <input id="imageInput" type="file" accept="image/png,image/jpeg" hidden>
+          <span class="drop-text" id="dropText">Drop a satellite or camera image, or choose a file. The AI will compare it with the hotspots.</span>
+          <img id="dropPreview" alt="" hidden>
+        </label>
+        <button type="button" class="link-btn" id="clearImage" hidden>Remove image</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn secondary live-only" id="fetchBtn">Fetch detections</button>
+        <button type="button" class="btn primary" id="runBtn">Run analysis</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </aside>
+
+  <!-- ============ Map ============ -->
+  <section class="stage" aria-label="Map">
+    <div id="map" role="application" aria-label="Map of the search area. Click to move the tower in Live mode."></div>
+
+    <div class="map-legend" id="legend" aria-label="Map legend"></div>
+    <div class="layer-switch" role="radiogroup" aria-label="Base map">
+      <button type="button" role="radio" data-layer="satellite" aria-checked="true">Satellite</button>
+      <button type="button" role="radio" data-layer="terrain" aria-checked="false">Terrain</button>
+      <button type="button" role="radio" data-layer="streets" aria-checked="false">Streets</button>
+    </div>
+    <div class="data-chip" id="dataChip" hidden></div>
+
+    <!-- Relay: the seven reasoning stages, drawn as the real dependency graph -->
+    <ol class="relay" id="relay" aria-label="Reasoning stages"></ol>
+  </section>
+
+  <!-- ============ Report ============ -->
+  <section class="panel report" id="report" aria-label="Report" tabindex="-1">
+    <div class="tabs" role="tablist" aria-label="Report sections">
+      <button role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true">Overview</button>
+      <button role="tab" id="tab-conditions" aria-controls="pane-conditions" aria-selected="false" tabindex="-1">Conditions</button>
+      <button role="tab" id="tab-reasoning" aria-controls="pane-reasoning" aria-selected="false" tabindex="-1">Reasoning</button>
+      <button role="tab" id="tab-dispatch" aria-controls="pane-dispatch" aria-selected="false" tabindex="-1">Dispatch</button>
+    </div>
+    <div class="panes">
+      <div class="pane" role="tabpanel" id="pane-overview" aria-labelledby="tab-overview"></div>
+      <div class="pane" role="tabpanel" id="pane-conditions" aria-labelledby="tab-conditions" hidden></div>
+      <div class="pane" role="tabpanel" id="pane-reasoning" aria-labelledby="tab-reasoning" hidden></div>
+      <div class="pane" role="tabpanel" id="pane-dispatch" aria-labelledby="tab-dispatch" hidden></div>
+    </div>
+  </section>
+</main>
+
+<footer class="warn" id="disclaimer">
+  <strong>Not an emergency warning system.</strong>
+  <span id="disclaimerText">Satellite detections are delayed and can miss or misread fires. Follow local officials. In an emergency call 911.</span>
+</footer>
+
+<dialog class="about" id="about" aria-labelledby="aboutTitle">
+  <form method="dialog">
+    <h2 id="aboutTitle">How Watchtower works</h2>
+    <ol class="how">
+      <li><b>Sight.</b> Pick a place and a radius. Watchtower draws a fire-finder ring around it, like the azimuth ring in a lookout tower.</li>
+      <li><b>Detect.</b> It asks NASA FIRMS for satellite thermal detections in that area, then groups nearby hotspots into clusters and measures their bearing and distance from your point.</li>
+      <li><b>Gather.</b> It pulls current weather from Open-Meteo and nearby fire stations, hospitals, helipads, airfields and shelters from OpenStreetMap.</li>
+      <li><b>Reason.</b> Seven AI stages on Cerebras read one shared fact sheet: detection fusion, orchestration, environment, risk, jurisdiction, response plan and a dispatch brief. Three of them run at the same time.</li>
+      <li><b>Check.</b> Each answer shows its reasoning, what is missing from the data, and any numbers that do not appear in the source data.</li>
+    </ol>
+    <p>Satellite data is delayed, usually by hours, and can miss fires under cloud or smoke. Watchtower supports trained responders; it does not replace official alerts. Follow local officials and call 911 in an emergency.</p>
+    <p class="credits">Data: NASA FIRMS, Open-Meteo, OpenStreetMap contributors (Nominatim, Overpass). Imagery: Esri. Reasoning: Cerebras Inference.</p>
+    <button class="btn primary" value="close">Close</button>
+  </form>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/js/logic.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
