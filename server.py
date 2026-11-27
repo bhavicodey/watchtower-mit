@@ -48,7 +48,7 @@ def api_firms(qs):
     lat = _float(qs, "lat", -90, 90)
     lon = _float(qs, "lon", -180, 180)
     radius = _float(qs, "radius_km", 1, 150)
-    source = (qs.get("source") or ["VIIRS_SNPP_NRT"])[0]
+    source = (qs.get("source") or ["VIIRS_NOAA20_NRT"])[0]
     try:
         day = date.fromisoformat((qs.get("date") or [""])[0])
     except ValueError:
